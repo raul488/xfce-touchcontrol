@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>Touch Control</title>
+  <rect width="128" height="128" rx="28" fill="#2f6fb5"/>
+  <circle cx="64" cy="64" r="12" fill="#fff"/>
+  <circle cx="64" cy="64" r="28" fill="none" stroke="#fff" stroke-width="6" opacity=".75"/>
+  <circle cx="64" cy="64" r="44" fill="none" stroke="#fff" stroke-width="6" opacity=".4"/>
+</svg>
