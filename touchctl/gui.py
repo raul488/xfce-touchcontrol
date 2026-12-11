@@ -325,6 +325,8 @@ class Window(Gtk.ApplicationWindow):
         return page(listbox(
             row("Scroll with", self.scroll,
                 "With two fingers, one finger selects and drags like a mouse."),
+            row("Drawing mode", switch("draw_mode"),
+                "One finger draws (press and drag at once); two fingers scroll. Turns off long-press."),
             row("Natural scrolling", switch("natural_scroll"), "Content follows your finger."),
             row("Momentum", switch("kinetic"), "Keep scrolling briefly after you lift."),
             row("Long-press delay (ms)", delay, "Hold this long to right-click."),

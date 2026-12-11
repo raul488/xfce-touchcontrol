@@ -8,6 +8,7 @@ from .config import Config
 
 Point = Tuple[float, float]
 
+DRAW_TOL = 3  # px a single finger may move before it starts a stroke in drawing mode
 KINETIC_TAU = 0.35       # s, velocity decay time constant
 KINETIC_MIN_START = 100  # px/s needed at lift to start a fling
 KINETIC_MAX = 6000       # px/s cap: a noisy flick must not fling a page into the distance
@@ -55,6 +56,8 @@ def _median(pts) -> Point:
 class Recognizer:
     def __init__(self, cfg: Config):
         self.cfg = cfg
+        # drawing mode: one finger always draws (mouse drag), two scroll; no dead zone, no long-press
+        self.sf = 2 if cfg.draw_mode else cfg.scroll_fingers
         self.reset()
 
     def reset(self) -> None:
@@ -120,6 +123,7 @@ class Recognizer:
                 self.fling = [vx, vy, t]
             return ev
         if (self.active and self.mode in ("undecided", "swipe") and self.count == self.max_fingers
+                and not (self.cfg.draw_mode and self.count == 1)
                 and t - self.count_t >= self.cfg.longpress_ms / 1000
                 and (self.mode == "undecided" or self._swipe_travel() <= self.cfg.move_tolerance)):
             self.mode = "longpress_done"
@@ -131,7 +135,8 @@ class Recognizer:
         """Seconds until tick() has something to do, or None. Lets the caller sleep exactly that long."""
         if self.fling:
             return FLING_TICK
-        if (self.active and self.mode in ("undecided", "swipe") and self.count == self.max_fingers):
+        if (self.active and self.mode in ("undecided", "swipe") and self.count == self.max_fingers
+                and not (self.cfg.draw_mode and self.count == 1)):
             due = self.count_t + self.cfg.longpress_ms / 1000
             return min(0.05, max(0.005, due - now))
         return None
@@ -207,19 +212,19 @@ class Recognizer:
         if n >= 3 and self.mode != "swipe":
             self._enter_swipe()
         elif self.mode in ("scroll", "pinch"):
-            if n != (self.cfg.scroll_fingers if self.mode == "scroll" else 2):
+            if n != (self.sf if self.mode == "scroll" else 2):
                 self.mode = "settling"
-        elif self.mode == "settling" and n == self.cfg.scroll_fingers:
+        elif self.mode == "settling" and n == self.sf:
             self.mode = "scroll"
         return ev
 
     def _decide(self, t: float, pts: Dict[int, Point], c: Point, n: int) -> List[Event]:
-        tol = self.cfg.move_tolerance
+        tol = DRAW_TOL if self.cfg.draw_mode and n == 1 else self.cfg.move_tolerance
         moved = math.hypot(c[0] - self.base_c[0], c[1] - self.base_c[1])
         if n == 1:
             if moved <= tol:
                 return []
-            if self.cfg.scroll_fingers == 1:
+            if self.sf == 1:
                 self.mode = "scroll"
                 self.last_c = c
                 ax, ay = self._anchor()
@@ -234,11 +239,11 @@ class Recognizer:
         if n == 2:
             a, b = pts.values()
             dd = abs(_dist(a, b) - self.pinch_ref)
-            if dd > tol and (self.cfg.scroll_fingers == 1 or dd >= moved):
+            if dd > tol and (self.sf == 1 or dd >= moved):
                 self.mode = "pinch"
                 return [Event("move", x=self.base_c[0], y=self.base_c[1])] + self._pinch(pts)
             if moved > tol:
-                self.mode = "scroll" if self.cfg.scroll_fingers == 2 else "settling"
+                self.mode = "scroll" if self.sf == 2 else "settling"
                 self.last_c = c
                 if self.mode == "scroll":
                     return [Event("move", x=self.base_c[0], y=self.base_c[1])]

@@ -47,6 +47,7 @@ class Config:
     theme: str = "system"
     paused: bool = False
     keep_cursor: bool = True  # put the mouse cursor back where it was after a touch
+    draw_mode: bool = False   # one finger draws (drag) instead of scrolling
     gestures: List[Gesture] = field(default_factory=_default_gestures)
 
 
@@ -63,6 +64,7 @@ _VALID = {
     "theme": lambda v: v in ("system", "light", "dark"),
     "paused": lambda v: isinstance(v, bool),
     "keep_cursor": lambda v: isinstance(v, bool),
+    "draw_mode": lambda v: isinstance(v, bool),
 }
 
 

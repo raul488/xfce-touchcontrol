@@ -257,3 +257,25 @@ class RecognizerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DrawModeTest(unittest.TestCase):
+    def test_one_finger_draws_even_when_scroll_is_one_finger(self):
+        r = Recognizer(Config(scroll_fingers=1, draw_mode=True))
+        ev, _ = run(r, {0: line((100, 500), (140, 500), 21)}, moves=True)
+        kinds = [e.kind for e in ev]
+        self.assertIn("press", kinds)
+        self.assertNotIn("scroll", kinds)
+        self.assertEqual(kinds.count("release"), 1)
+
+    def test_short_stroke_starts_after_a_few_px(self):
+        r = Recognizer(Config(draw_mode=True))
+        ev, _ = run(r, {0: line((100, 500), (108, 500), 9)}, moves=True)
+        self.assertIn("press", [e.kind for e in ev])
+
+    def test_hold_does_not_right_click(self):
+        r = Recognizer(Config(draw_mode=True))
+        r.feed(Frame(0.0, {0: (100, 100)}))
+        self.assertEqual(r.tick(2.0), [])
+        self.assertIsNone(r.next_tick(2.0))
+

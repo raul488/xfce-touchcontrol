@@ -11,6 +11,7 @@ from .recognizer import Event
 
 NOTCH_PX = 40  # finger pixels per wheel notch
 UNITS_PER_PX = 120 / NOTCH_PX  # high-resolution wheel units (120 = one notch) per finger pixel
+SUB = 16  # pointer sub-steps per pixel on the virtual device
 CLICK_SETTLE = 0.012  # s between moving the pointer and pressing, so hover-driven widgets see it
 
 _MODS = {"ctrl": "KEY_LEFTCTRL", "control": "KEY_LEFTCTRL", "alt": "KEY_LEFTALT",
@@ -46,12 +47,18 @@ class UinputOutput:
     def __init__(self, screen, name="tc-gestures virtual input"):
         from evdev import UInput, AbsInfo, ecodes as e  # imported late: optional at import time
         self.e = e
+        # X maps the axis to pixels as v * (size - 1) / max, so a range of (size - 1) * SUB gives
+        # SUB steps per pixel; without it every placement lands a pixel short and a restored
+        # cursor drifts by one pixel per touch
+        self.mx, self.my = max(screen[0] - 1, 1) * SUB, max(screen[1] - 1, 1) * SUB
         keys = {getattr(e, n) for n in set(_MODS.values()) | set(_KEYS.values())}
         caps = {
-            e.EV_KEY: sorted(keys | {e.BTN_LEFT, e.BTN_RIGHT}),
+            # BTN_MIDDLE: with only left+right, libinput "emulates" a middle button and holds
+            # every left press back ~50 ms, which swallows the start of every drawn stroke
+            e.EV_KEY: sorted(keys | {e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE}),
             e.EV_REL: [e.REL_WHEEL, e.REL_HWHEEL, e.REL_WHEEL_HI_RES, e.REL_HWHEEL_HI_RES],
-            e.EV_ABS: [(e.ABS_X, AbsInfo(0, 0, max(screen[0] - 1, 1), 0, 0, 0)),
-                       (e.ABS_Y, AbsInfo(0, 0, max(screen[1] - 1, 1), 0, 0, 0))],
+            e.EV_ABS: [(e.ABS_X, AbsInfo(0, 0, self.mx, 0, 0, 0)),
+                       (e.ABS_Y, AbsInfo(0, 0, self.my, 0, 0, 0))],
         }
         self.ui = UInput(caps, name=name)
         self.down = set()
@@ -62,8 +69,9 @@ class UinputOutput:
         (self.down.add if down else self.down.discard)(code)
 
     def move(self, x, y):
-        self.ui.write(self.e.EV_ABS, self.e.ABS_X, int(x))
-        self.ui.write(self.e.EV_ABS, self.e.ABS_Y, int(y))
+        # +1 unit (1/SUB px) keeps float fuzz from flooring onto the previous pixel
+        self.ui.write(self.e.EV_ABS, self.e.ABS_X, max(0, min(self.mx, int(x * SUB) + 1)))
+        self.ui.write(self.e.EV_ABS, self.e.ABS_Y, max(0, min(self.my, int(y * SUB) + 1)))
         self.ui.syn()
 
     def button(self, n, down):
