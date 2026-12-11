@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Touch Control gesture service
+Comment=Runs touchscreen gestures in the background
+Exec=env PYTHONPATH=@DIR@ python3 -m touchctl daemon
+Icon=input-tablet
+Terminal=false
+NoDisplay=true

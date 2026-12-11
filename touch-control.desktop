@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Touch Control
+Comment=Touchscreen gestures and tablet mode
+Exec=env PYTHONPATH=@DIR@ python3 -m touchctl gui
+Icon=input-tablet
+Terminal=false
+Categories=Settings;HardwareSettings;GTK;
