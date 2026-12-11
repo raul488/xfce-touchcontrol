@@ -147,6 +147,14 @@ class DepsTest(unittest.TestCase):
         p = deps.install_plan("osk", which=have("apt-get", "pkexec"))
         self.assertEqual(p.argv[-1], "onboard")
 
+    def test_slackware_installs_florence_since_onboard_is_not_on_sbo(self):
+        p = deps.install_plan("osk", which=have("sbopkg", "pkexec"))
+        self.assertEqual(p.argv[-1], "florence")
+
+    def test_any_known_keyboard_satisfies_the_osk_check(self):
+        r = {d.id: d for d in deps.check_all(which=have("florence"), access=lambda: (True, ""))}
+        self.assertTrue(r["osk"].ok)
+
     def test_distro_package_needs_pkexec(self):
         self.assertIsNone(deps.install_plan("evdev", which=have("apt-get")))
 

@@ -329,7 +329,7 @@ class Window(Gtk.ApplicationWindow):
                 "One finger draws (press and drag at once); two fingers scroll. Turns off long-press."),
             row("Natural scrolling", switch("natural_scroll"), "Content follows your finger."),
             row("Momentum", switch("kinetic"), "Keep scrolling briefly after you lift."),
-            row("Long-press delay (ms)", delay, "Hold this long to right-click."),
+            row("Long-press delay (ms)", delay, "Hold this long, then lift to right-click or drag to select."),
             row("Keep cursor in place", switch("keep_cursor"),
                 "The mouse cursor jumps back to where it was after a touch."),
             row("Pause gestures", switch("paused"), "Hands touch back to the system unchanged."),

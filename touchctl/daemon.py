@@ -123,9 +123,10 @@ class EvdevSource:
 
 
 class Daemon:
-    def __init__(self, source, out, cfg_loader, tracker, slots=10, clock=time.time, pointer=None):
+    def __init__(self, source, out, cfg_loader, tracker, slots=10, clock=time.time, pointer=None, zone=None):
         self.source, self.out, self.cfg_loader = source, out, cfg_loader
         self.tracker, self.slots, self.clock, self.pointer = tracker, slots, clock, pointer
+        self.zone = zone  # point -> bool, see Recognizer
         self.grabbed = self.paused = False
         self._stop = self._reload = False
 
@@ -138,7 +139,7 @@ class Daemon:
             logging.warning("touchscreen reports a single touch point: using 1-finger scrolling")
             cfg = dataclasses.replace(cfg, scroll_fingers=1)
         self.out.release_all()  # a reload must not strand a held button from the old recognizer
-        self.recognizer = Recognizer(cfg)
+        self.recognizer = Recognizer(cfg, self.zone)
         self.dispatcher = Dispatcher(cfg, self.out, pointer=self.pointer)
         self.paused = cfg.paused
         if self.paused and self.grabbed:
@@ -235,7 +236,7 @@ def main() -> int:
     logging.info("using %s (%d touch points)", dev.name, slots)
     d = Daemon(EvdevSource(dev), out, cfgmod.load,
                SlotTracker((xi.min, xi.max), (yi.min, yi.max), screen), slots=slots,
-               pointer=xpointer.pointer)
+               pointer=xpointer.pointer, zone=xpointer.on_decoration)
     for sig, fn in ((signal.SIGTERM, d.stop), (signal.SIGINT, d.stop), (signal.SIGHUP, d.reload)):
         signal.signal(sig, lambda *_a, fn=fn: fn())
     with open(PID_PATH, "w") as f:

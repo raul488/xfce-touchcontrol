@@ -54,15 +54,17 @@ def _median(pts) -> Point:
 
 
 class Recognizer:
-    def __init__(self, cfg: Config):
+    def __init__(self, cfg: Config, drag_zone=None):
         self.cfg = cfg
+        # point -> bool: where one finger drags (window titlebars) even when it otherwise scrolls
+        self.drag_zone = drag_zone
         # drawing mode: one finger always draws (mouse drag), two scroll; no dead zone, no long-press
         self.sf = 2 if cfg.draw_mode else cfg.scroll_fingers
         self.reset()
 
     def reset(self) -> None:
         self.active = False
-        self.mode = "undecided"  # undecided|scroll|drag|pinch|swipe|settling|longpress_done|dead
+        self.mode = "undecided"  # undecided|hold|scroll|drag|pinch|swipe|settling|longpress_done|dead
         self.count = 0
         self.max_fingers = 0
         self.t0 = 0.0
@@ -126,10 +128,17 @@ class Recognizer:
                 and not (self.cfg.draw_mode and self.count == 1)
                 and t - self.count_t >= self.cfg.longpress_ms / 1000
                 and (self.mode == "undecided" or self._swipe_travel() <= self.cfg.move_tolerance)):
+            if self._hold_drags():
+                self.mode = "hold"  # right-click on lift, or a drag if the finger moves on
+                return []
             self.mode = "longpress_done"
             x, y = self._touch_pos()
             return [Event("longpress", x=x, y=y, fingers=self.count)]
         return []
+
+    def _hold_drags(self) -> bool:
+        """One finger that otherwise scrolls: holding then moving drags instead (selects text)."""
+        return self.sf == 1 and not self.cfg.draw_mode and self.count == 1
 
     def next_tick(self, now: float) -> Optional[float]:
         """Seconds until tick() has something to do, or None. Lets the caller sleep exactly that long."""
@@ -195,9 +204,18 @@ class Recognizer:
             events += self._scroll(frame.t, c)
         elif self.mode == "drag":
             events.append(Event("move", x=c[0], y=c[1]))
+        elif self.mode == "hold":
+            events += self._hold_move(c, n)
         elif self.mode == "pinch":
             events += self._pinch(pts)
         return events
+
+    def _hold_move(self, c: Point, n: int) -> List[Event]:
+        if n != 1 or math.hypot(c[0] - self.base_c[0], c[1] - self.base_c[1]) <= self.cfg.move_tolerance:
+            return []
+        self.mode = "drag"
+        x, y = self._touch_pos()  # the drag starts where the finger rested
+        return [Event("move", x=x, y=y), Event("press", x=x, y=y), Event("move", x=c[0], y=c[1])]
 
     def _enter_swipe(self) -> None:
         self.mode = "swipe"
@@ -209,6 +227,8 @@ class Recognizer:
             ev.append(Event("release", x=self.last_pos[0], y=self.last_pos[1]))
             self.mode = "dead"
         self._rebase(pts)
+        if self.mode == "hold":
+            self.mode = "undecided"
         if n >= 3 and self.mode != "swipe":
             self._enter_swipe()
         elif self.mode in ("scroll", "pinch"):
@@ -224,7 +244,7 @@ class Recognizer:
         if n == 1:
             if moved <= tol:
                 return []
-            if self.sf == 1:
+            if self.sf == 1 and not (self.drag_zone and self.drag_zone(self._anchor())):
                 self.mode = "scroll"
                 self.last_c = c
                 ax, ay = self._anchor()
@@ -277,6 +297,9 @@ class Recognizer:
                 ev.append(Event("tap", x=x, y=y, fingers=self.max_fingers))
         elif self.mode == "drag":
             ev.append(Event("release", x=x, y=y))
+        elif self.mode == "hold":
+            x, y = self._touch_pos()
+            ev.append(Event("longpress", x=x, y=y, fingers=1))
         elif self.mode == "swipe" and self.swipe_start:
             dx, dy = self.swipe_last[0] - self.swipe_start[0], self.swipe_last[1] - self.swipe_start[1]
             if max(abs(dx), abs(dy)) >= self.cfg.swipe_min_px:

@@ -12,7 +12,7 @@ touch targets. The settings window follows your system theme and font.
 
 - **Scrolling** with one or two fingers, natural direction, smooth momentum
 - **Drawing mode**: one finger draws (press and drag) instead of scrolling; two fingers scroll
-- **Pinch to zoom** in apps, **long-press** to right-click
+- **Pinch to zoom** in apps, **long-press** to right-click (or hold, then drag, to select text); dragging a window titlebar moves the window even in one-finger scroll mode
 - **Swipes** with 3+ fingers (default: switch workspace)
 - **Custom gestures**: map a swipe, pinch, tap or long-press to a key combo or a command
 - **Tablet mode**: larger buttons, scrollbars, menus and panel; on-screen keyboard if installed

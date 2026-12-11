@@ -93,7 +93,7 @@ class TabletTest(unittest.TestCase):
         self.assertTrue(any("panel" in w.lower() for w in warnings))
         self.assertIn(tablet.CSS_BEGIN, self.read_css())  # CSS part still applied
 
-    def test_toggle_osk_without_onboard_explains(self):
+    def test_toggle_osk_without_any_keyboard_explains(self):
         msg = tablet.toggle_osk(which=lambda n: None)
         self.assertIn("onboard", msg)
 

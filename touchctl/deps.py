@@ -11,6 +11,8 @@ import sys
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple
 
+from . import tablet
+
 
 @dataclass
 class Dep:
@@ -35,7 +37,7 @@ class Plan:
 _PROGRAMS = {
     "xdotool": ("xdotool (screen size)", False, "xdotool"),
     "xfconf": ("xfconf-query (Xfce settings)", False, "xfconf-query"),
-    "osk": ("On-screen keyboard (onboard)", True, "onboard"),
+    "osk": ("On-screen keyboard", True, tablet.OSKS),
 }
 
 # package manager -> install command prefix (run through pkexec)
@@ -64,7 +66,7 @@ _PKGS = {
 }
 # Slackware has no single tool: (slackpkg package | SlackBuilds.org package)
 _SLACK = {"xdotool": ("sbo", "xdotool"), "xfconf": ("slackpkg", "xfconf"),
-          "osk": ("sbo", "onboard"), "gtk": ("slackpkg", "pygobject3")}
+          "osk": ("sbo", "florence"), "gtk": ("slackpkg", "pygobject3")}
 
 RELOGIN = ("Afterwards log out of your desktop session and log in again (on a text-console login "
            "start also exit that login): groups only apply to a fresh login.")
@@ -151,7 +153,8 @@ def check_all(which: Callable = shutil.which, import_ok: Callable = _import_ok,
     out = [Dep("evdev", "python-evdev", False, import_ok("evdev")),
            Dep("gtk", "GTK 3 Python bindings (PyGObject)", False, import_ok("gi"))]
     for dep_id, (label, optional, binary) in _PROGRAMS.items():
-        out.append(Dep(dep_id, label, optional, which(binary) is not None))
+        names = [binary] if isinstance(binary, str) else binary
+        out.append(Dep(dep_id, label, optional, any(which(n) for n in names)))
     ok, detail = access()
     out.append(Dep("device-access", "Touchscreen and uinput access", False, ok, detail))
     return out
@@ -193,7 +196,7 @@ def install_plan(dep_id: str, which: Callable = shutil.which, user: Optional[str
         if kind == "slackpkg" and which("slackpkg"):
             return Plan(["pkexec", "slackpkg", "-batch=on", "-default_answer=y", "install", pkg], True)
         if kind == "sbo" and which("sbopkg"):
-            note = "onboard needs several dependencies; build them first (see sqg -p onboard)." \
+            note = "onboard is not on SlackBuilds.org; florence is a similar touch keyboard." \
                 if dep_id == "osk" else ""
             return Plan(["pkexec", "sbopkg", "-B", "-k", "-e", "stop", "-i", pkg], True, note)
         return None

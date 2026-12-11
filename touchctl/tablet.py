@@ -10,6 +10,7 @@ GTK_CSS = os.path.expanduser("~/.config/gtk-3.0/gtk.css")
 BACKUP = os.path.expanduser("~/.config/touch-control/tablet-backup.json")
 CSS_BEGIN = "/* touch-control:begin */"
 CSS_END = "/* touch-control:end */"
+OSKS = ("onboard", "florence", "xvkbd", "matchbox-keyboard")  # first installed one is used
 PANEL_SIZE = 56  # px
 PANEL_PROPS = [("xfce4-panel", "/panels/panel-1/size")]  # shortcut: panel-1 only, enumerate panels if users have several
 
@@ -61,27 +62,36 @@ def _write(path: str, text: str) -> None:
         f.write(text)
 
 
+def _osk(which) -> Optional[str]:
+    return next((n for n in OSKS if which(n)), None)
+
+
+_NO_OSK = "No on-screen keyboard found: install one of %s." % ", ".join(OSKS)
+
+
 def ensure_osk(which=shutil.which, run=subprocess.run, popen=subprocess.Popen) -> Optional[str]:
-    """Start onboard if it isn't already running. Returns a message if it can't."""
-    if not which("onboard"):
-        return "On-screen keyboard not found: install 'onboard'."
-    if run(["pgrep", "-x", "onboard"], capture_output=True).returncode != 0:
-        popen(["onboard"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    """Start an on-screen keyboard if none is running. Returns a message if it can't."""
+    osk = _osk(which)
+    if not osk:
+        return _NO_OSK
+    if run(["pgrep", "-x", osk], capture_output=True).returncode != 0:
+        popen([osk], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
               stderr=subprocess.DEVNULL, start_new_session=True)
     return None
 
 
 def toggle_osk(which=shutil.which, run=subprocess.run, popen=subprocess.Popen) -> Optional[str]:
-    """Show/hide onboard; returns a message when it can't."""
-    if not which("onboard"):
-        return "On-screen keyboard not found: install 'onboard'."
-    if run(["pgrep", "-x", "onboard"], capture_output=True).returncode != 0:
+    """Show/hide the keyboard; returns a message when it can't."""
+    osk = _osk(which)
+    if not osk:
+        return _NO_OSK
+    if run(["pgrep", "-x", osk], capture_output=True).returncode != 0:
         return ensure_osk(which, run, popen)
-    if which("dbus-send"):
+    if osk == "onboard" and which("dbus-send"):
         run(["dbus-send", "--type=method_call", "--dest=org.onboard.Onboard",
              "/org/onboard/Onboard/Keyboard", "org.onboard.Onboard.Keyboard.ToggleVisible"])
     else:
-        run(["pkill", "-x", "onboard"])
+        run(["pkill", "-x", osk])  # the others have no show/hide: closing and reopening is the toggle
     return None
 
 

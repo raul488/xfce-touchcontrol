@@ -279,3 +279,53 @@ class DrawModeTest(unittest.TestCase):
         self.assertEqual(r.tick(2.0), [])
         self.assertIsNone(r.next_tick(2.0))
 
+
+
+class HoldDragTest(unittest.TestCase):
+    """One-finger scroll mode: hold then drag selects; drag from a titlebar drags at once."""
+
+    def rec(self, zone=None, **kw):
+        return Recognizer(Config(scroll_fingers=1, kinetic=False, **kw), zone)
+
+    def test_hold_then_drag_presses_where_the_finger_rested_and_releases(self):
+        track = [(100, 100)] * 40 + line((100, 100), (300, 100), 20)  # 0.67 s still, then drags
+        ev, _ = run(self.rec(), {0: track}, moves=True)
+        k = kinds(ev)
+        self.assertNotIn("scroll", k)
+        self.assertNotIn("longpress", k)
+        self.assertEqual(k.count("press"), 1)
+        self.assertEqual(k.count("release"), 1)
+        press = next(e for e in ev if e.kind == "press")
+        self.assertEqual((press.x, press.y), (100, 100))
+
+    def test_hold_then_lift_right_clicks_on_release_not_before(self):
+        r = self.rec()
+        r.feed(Frame(0.0, {0: (50, 60)}))
+        self.assertEqual(r.tick(0.6), [])  # armed, nothing yet
+        ev = r.feed(Frame(0.7, {}))
+        self.assertEqual([(e.kind, e.x, e.y, e.fingers) for e in ev if e.kind != "idle"],
+                         [("longpress", 50, 60, 1)])
+
+    def test_quick_drag_still_scrolls(self):
+        ev, _ = run(self.rec(), {0: line((100, 500), (100, 300), 21)})
+        self.assertIn("scroll", kinds(ev))
+        self.assertNotIn("press", kinds(ev))
+
+    def test_drag_from_titlebar_moves_the_window_at_once(self):
+        zone = lambda p: p[1] < 30
+        ev, _ = run(self.rec(zone), {0: line((100, 10), (100, 200), 21)}, moves=True)
+        k = kinds(ev)
+        self.assertEqual((k.count("press"), k.count("release")), (1, 1))
+        self.assertNotIn("scroll", k)
+
+    def test_drag_outside_the_zone_scrolls(self):
+        ev, _ = run(self.rec(lambda p: False), {0: line((100, 500), (100, 300), 21)})
+        self.assertIn("scroll", kinds(ev))
+
+    def test_second_finger_during_hold_cancels_the_pending_right_click(self):
+        r = self.rec()
+        r.feed(Frame(0.0, {0: (10, 10)}))
+        r.tick(0.6)
+        ev = r.feed(Frame(0.7, {0: (10, 10), 1: (200, 200)}))
+        ev += r.feed(Frame(0.75, {}))
+        self.assertNotIn("longpress", kinds(ev))
